@@ -1,0 +1,66 @@
+[project]
+name = "tutor-backend"
+version = "0.1.0"
+description = "Intelligent Programming Tutor Assistant — LangGraph agent API (Farsi)"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.138.0",
+    "langchain>=1.3.11",
+    "langchain-anthropic>=1.4.7",
+    "langchain-google-genai>=4.2.5",
+    "langchain-openai>=1.3.3",
+    "langgraph>=1.2.6",
+    "pydantic>=2.13.4",
+    "python-dotenv>=1.2.2",
+    "tavily-python>=0.7.26",
+    "uvicorn>=0.49.0",
+]
+
+[project.scripts]
+tutor-api = "app.main:run"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+# Auto-discover tests in the tests/ directory
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+
+# pytest-asyncio 1.x uses the "asyncio_mode" option
+asyncio_mode = "auto"
+
+# Show short test summary and captured logs on failure
+addopts = [
+    "-v",
+    "--tb=short",
+    "--color=yes",
+]
+
+# Filter noisy third-party deprecation warnings
+filterwarnings = [
+    "ignore::DeprecationWarning:httpx",
+    "ignore::DeprecationWarning:starlette",
+]
+
+[tool.coverage.run]
+source = ["app"]
+omit = ["app/__init__.py", "**/__pycache__/**"]
+
+[tool.coverage.report]
+show_missing = true
+skip_covered = false
+
+[dependency-groups]
+dev = [
+    "httpx>=0.28.1",
+    "pytest>=9.1.1",
+    "pytest-asyncio>=1.4.0",
+]
