@@ -1,4 +1,4 @@
-# 🎓 Intelligent Programming Tutor Assistant (دستیار هوشمند آموزش برنامه‌نویسی)
+# 🎓 Intelligent Programming Tutor Assistant
 
 > A full-stack, Farsi-first AI tutoring system powered by LangGraph multi-agent workflows, FastAPI Server-Sent Events streaming, and a Next.js 15 RTL chat interface.
 
