@@ -89,22 +89,25 @@ class TestQuizGeneratorTool:
         with patch("app.agent.tools.tools_educational._get_edu_llm", return_value=llm):
             result = quiz_generator_tool.invoke({"topic": "Python تابع"})
         parsed = json.loads(result)
-        quiz = QuizOutput(**parsed)
-        assert quiz.topic == "Python تابع"
-        assert quiz.level_label == "مبتدی"
-        assert len(quiz.questions) == 3
+        assert parsed["topic"] == "Python تابع"
+        assert parsed["level_label"] == "مبتدی"
+        assert len(parsed["questions"]) == 3
+        assert len(parsed["answer_key"]) == 3
+        assert "correct_answer" not in parsed["questions"][0]
 
     def test_question_fields(self):
         llm = _mock_llm_for_quiz()
         with patch("app.agent.tools.tools_educational._get_edu_llm", return_value=llm):
             result = quiz_generator_tool.invoke({"topic": "x"})
-        q = QuizOutput(**json.loads(result)).questions[0]
-        assert isinstance(q.id, int)
-        assert isinstance(q.question, str)
-        assert isinstance(q.choices, dict)
-        assert len(q.choices) == 4
-        assert q.correct_answer in q.choices
-        assert isinstance(q.explanation, str)
+        parsed = json.loads(result)
+        q = parsed["questions"][0]
+        key = parsed["answer_key"][0]
+        assert isinstance(q["id"], int)
+        assert isinstance(q["question"], str)
+        assert isinstance(q["choices"], dict)
+        assert len(q["choices"]) == 4
+        assert key["correct_answer"] in q["choices"]
+        assert isinstance(key["explanation"], str)
 
     @pytest.mark.parametrize("level,expected_label", [
         ("beginner",     "مبتدی"),
@@ -132,6 +135,7 @@ class TestQuizGeneratorTool:
             result = quiz_generator_tool.invoke({"topic": "خطا"})
         parsed = json.loads(result)
         assert "questions" in parsed
+        assert "answer_key" in parsed
         assert len(parsed["questions"]) >= 1
 
     def test_fenced_json_stripped(self):

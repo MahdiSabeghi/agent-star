@@ -92,17 +92,56 @@ function extractJson(
 
 // ── Type guards ───────────────────────────────────────────────────────────────
 
+interface QuizAnswerKeyEntry {
+  id: number;
+  correct_answer: string;
+  explanation: string;
+}
+
+function mergeQuizAnswerKey(raw: Record<string, unknown>): QuizData | null {
+  if (!Array.isArray(raw.questions) || raw.questions.length === 0) return null;
+
+  const answerKey = raw.answer_key as QuizAnswerKeyEntry[] | undefined;
+  const answersById = new Map(
+    (answerKey ?? []).map((entry) => [entry.id, entry] as const)
+  );
+
+  const questions = raw.questions.map((item) => {
+    const q = item as Record<string, unknown>;
+    const id = q.id as number;
+    const fromQuestion =
+      typeof q.correct_answer === "string"
+        ? {
+            correct_answer: q.correct_answer as string,
+            explanation: (q.explanation as string) ?? "",
+          }
+        : null;
+    const fromKey = answersById.get(id);
+
+    return {
+      id,
+      question: q.question as string,
+      choices: q.choices as Record<string, string>,
+      correct_answer: fromQuestion?.correct_answer ?? fromKey?.correct_answer ?? "",
+      explanation: fromQuestion?.explanation ?? fromKey?.explanation ?? "",
+    };
+  });
+
+  if (!questions.every((q) => q.question && q.choices && q.correct_answer)) {
+    return null;
+  }
+
+  return {
+    topic: raw.topic as string,
+    student_level: raw.student_level as string,
+    level_label: raw.level_label as string,
+    questions,
+  };
+}
+
 function isQuizData(obj: unknown): obj is QuizData {
   if (typeof obj !== "object" || obj === null) return false;
-  const o = obj as Record<string, unknown>;
-  if (!Array.isArray(o.questions) || o.questions.length === 0) return false;
-  const q0 = o.questions[0] as Record<string, unknown>;
-  return (
-    typeof q0.question === "string" &&
-    typeof q0.choices === "object" &&
-    q0.choices !== null &&
-    typeof q0.correct_answer === "string"
-  );
+  return mergeQuizAnswerKey(obj as Record<string, unknown>) !== null;
 }
 
 function isRoadmapData(obj: unknown): obj is RoadmapData {
@@ -145,7 +184,9 @@ export function parseStructuredPayload(
   const after = text.slice(extracted.end).trim();
 
   if (isQuizData(parsed)) {
-    return { type: "quiz", data: parsed, before, after };
+    const quiz = mergeQuizAnswerKey(parsed as unknown as Record<string, unknown>);
+    if (!quiz) return null;
+    return { type: "quiz", data: quiz, before, after };
   }
   if (isRoadmapData(parsed)) {
     return { type: "roadmap", data: parsed, before, after };

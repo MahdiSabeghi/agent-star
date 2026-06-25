@@ -91,6 +91,59 @@ class QuizOutput(BaseModel):
     questions: list[QuizQuestion]
 
 
+class QuizAnswerKey(BaseModel):
+    id: int
+    correct_answer: str
+    explanation: str
+
+
+class QuizPublicQuestion(BaseModel):
+    id: int
+    question: str
+    choices: dict[str, str]
+
+
+class QuizAgentPayload(BaseModel):
+    """Public quiz JSON — questions only; answers live in answer_key for UI grading."""
+
+    topic: str
+    student_level: str
+    level_label: str
+    questions: list[QuizPublicQuestion]
+    answer_key: list[QuizAnswerKey]
+
+
+def _strip_fenced_json(raw: str) -> str:
+    text = raw.strip()
+    if text.startswith("```"):
+        text = text.split("```")[1]
+        if text.startswith("json"):
+            text = text[4:]
+        text = text.strip()
+    return text
+
+
+def _build_quiz_agent_payload(quiz: QuizOutput) -> QuizAgentPayload:
+    """Split full quiz into student-facing questions and a separate answer key."""
+    return QuizAgentPayload(
+        topic=quiz.topic,
+        student_level=quiz.student_level,
+        level_label=quiz.level_label,
+        questions=[
+            QuizPublicQuestion(id=q.id, question=q.question, choices=q.choices)
+            for q in quiz.questions
+        ],
+        answer_key=[
+            QuizAnswerKey(
+                id=q.id,
+                correct_answer=q.correct_answer,
+                explanation=q.explanation,
+            )
+            for q in quiz.questions
+        ],
+    )
+
+
 # ── Input schemas ─────────────────────────────────────────────────────────────
 
 class QuizGeneratorInput(BaseModel):
@@ -149,8 +202,8 @@ def quiz_generator_tool(topic: str, student_level: str = "beginner") -> str:
 
     WHAT IT RETURNS
     ───────────────
-    A JSON string matching this exact schema (all question text, choices,
-    and explanations are written in Farsi):
+    A JSON string with Farsi questions/choices only. Correct answers are kept
+    in a separate `answer_key` block for UI grading — never repeat them in prose.
 
         {
           "topic": "<topic>",
@@ -160,21 +213,16 @@ def quiz_generator_tool(topic: str, student_level: str = "beginner") -> str:
             {
               "id": 1,
               "question": "<Farsi question>",
-              "choices": {
-                "الف": "<Farsi choice A>",
-                "ب":   "<Farsi choice B>",
-                "ج":   "<Farsi choice C>",
-                "د":   "<Farsi choice D>"
-              },
-              "correct_answer": "الف|ب|ج|د",
-              "explanation": "<Farsi explanation of the correct answer>"
+              "choices": {"الف": "...", "ب": "...", "ج": "...", "د": "..."}
             }
-            ... (3 questions total)
+          ],
+          "answer_key": [
+            {"id": 1, "correct_answer": "الف", "explanation": "<Farsi explanation>"}
           ]
         }
 
-    The frontend renders this JSON as interactive quiz cards.
-    Always return the raw JSON string — do NOT paraphrase or add prose around it.
+    After calling this tool, paste the JSON verbatim in your reply.
+    Do NOT write correct answers or explanations in your own Farsi text.
 
     PARAMETERS
     ──────────
@@ -186,7 +234,9 @@ def quiz_generator_tool(topic: str, student_level: str = "beginner") -> str:
 
     system = SystemMessage(content=(
         "شما یک طراح آزمون تخصصی برنامه‌نویسی هستید. "
-        "خروجی شما باید دقیقاً یک JSON معتبر و بدون هیچ متن اضافی باشد."
+        "خروجی شما باید دقیقاً یک JSON معتبر و بدون هیچ متن اضافی باشد. "
+        "پاسخ صحیح و توضیح هر سوال را فقط در فیلدهای correct_answer و explanation بنویس؛ "
+        "این فیلدها بعداً از متن دانش‌آموز جدا می‌شوند."
     ))
 
     prompt = f"""
@@ -199,6 +249,7 @@ def quiz_generator_tool(topic: str, student_level: str = "beginner") -> str:
 - تمام سوالات، گزینه‌ها و توضیحات باید به فارسی باشند
 - کلیدهای گزینه‌ها باید دقیقاً: الف، ب، ج، د باشند
 - correct_answer باید یکی از: الف، ب، ج، د باشد
+- explanation فقط دلیل پاسخ صحیح را توضیح دهد (برای نمایش بعد از ثبت آزمون)
 
 فقط این JSON را برگردان:
 {{
@@ -221,28 +272,26 @@ def quiz_generator_tool(topic: str, student_level: str = "beginner") -> str:
 
     try:
         response = _get_edu_llm().invoke([system, HumanMessage(content=prompt)])
-        raw = str(response.content).strip()
-        if raw.startswith("```"):
-            raw = raw.split("```")[1]
-            if raw.startswith("json"):
-                raw = raw[4:]
-            raw = raw.strip()
+        raw = _strip_fenced_json(str(response.content))
         parsed = QuizOutput(**json.loads(raw))
-        return parsed.model_dump_json(ensure_ascii=False, indent=2)
+        payload = _build_quiz_agent_payload(parsed)
+        return payload.model_dump_json(ensure_ascii=False, indent=2)
     except Exception as exc:  # noqa: BLE001
-        fallback = QuizOutput(
-            topic=topic,
-            student_level=student_level,
-            level_label=level_label,
-            questions=[
-                QuizQuestion(
-                    id=1,
-                    question=f"خطا در تولید آزمون: {exc}",
-                    choices={"الف": "—", "ب": "—", "ج": "—", "د": "—"},
-                    correct_answer="الف",
-                    explanation="لطفاً دوباره تلاش کنید.",
-                )
-            ],
+        fallback = _build_quiz_agent_payload(
+            QuizOutput(
+                topic=topic,
+                student_level=student_level,
+                level_label=level_label,
+                questions=[
+                    QuizQuestion(
+                        id=1,
+                        question=f"خطا در تولید آزمون: {exc}",
+                        choices={"الف": "—", "ب": "—", "ج": "—", "د": "—"},
+                        correct_answer="الف",
+                        explanation="لطفاً دوباره تلاش کنید.",
+                    )
+                ],
+            )
         )
         return fallback.model_dump_json(ensure_ascii=False, indent=2)
 
