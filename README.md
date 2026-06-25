@@ -1,6 +1,6 @@
 # 🎓 Intelligent Programming Tutor Assistant
 
-> A full-stack, Farsi-first AI tutoring system powered by LangGraph multi-agent workflows, FastAPI Server-Sent Events streaming, and a Next.js 15 RTL chat interface.
+> A full-stack, Persian AI tutoring system powered by LangGraph multi-agent workflows, FastAPI Server-Sent Events streaming, and a Next.js 15 RTL chat interface.
 
 [![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://python.org)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.138-009688?logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com)
