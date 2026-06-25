@@ -588,5 +588,5 @@ MIT — see [LICENSE](LICENSE).
 ---
 
 <div align="center">
-  <sub>Built with ❤️ for Farsi-speaking programmers — ساخته شده با عشق برای برنامه‌نویسان فارسی‌زبان</sub>
+  <sub>Built with ❤️ </sub>
 </div>
